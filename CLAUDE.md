@@ -30,6 +30,9 @@ The user sends photos/PDFs of Eureka Math² sprint sheets (usually Sheet B and S
    sheet has the expected count. Tell the user about any card you couldn't read; don't guess.
 4. Nothing changes in Supabase: answers are keyed by `set_key`.
 5. Commit to `main` (Pages redeploys in about a minute).
+- No practice sheet yet? Build estimates (as for the 6's): use the test the user sends as Sheet A, and re-key the
+  5's B/C practice sheets to the new table (same order and blank positions). Label them "Sheet B (est.)" etc. in
+  `deckNames`, and swap in the real sheets when they arrive (progress is per card, so it carries over).
 
 ## Rules
 - Never commit passwords or the family code. They live only in Supabase as bcrypt hashes.
