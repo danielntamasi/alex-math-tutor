@@ -521,8 +521,38 @@ const SETS={
   mix2345:{name:"× and ÷ by 2, 3, 4 and 5",tab:"2–5",source:"Facts: 2, 3, 4, 5 · Sheets C and D",sheets:{
     C:["3×3=?","10÷5=?","4×2=?","8÷4=?","5×3=?","12÷2=?","6×4=?","30÷5=?","6×3=?","16÷2=?","7×5=?","24÷3=?","8×4=?","10÷2=?","9×5=?","28÷4=?","9×2=?","18÷3=?","9×4=?","40÷5=?","10×2=?","40÷4=?","5×?=20","2×?=14","27÷3=?","4×?=12","35÷5=?","3×?=21","?×4=32","14÷2=?","5×?=45","?×3=12","20÷4=?","2×?=20","?×5=25","30÷3=?","4×?=36","?÷5=6","24÷?=4","?×2=16","21÷?=3","?÷4=8","50÷?=5","?÷3=9"],
     D:["3×5=?","8÷2=?","4×4=?","6÷3=?","5×2=?","16÷4=?","6×2=?","25÷5=?","8×3=?","20÷4=?","7×4=?","18÷2=?","8×5=?","27÷3=?","7×2=?","32÷4=?","10×5=?","15÷3=?","10×4=?","45÷5=?","9×3=?","36÷4=?","3×?=15","4×?=20","12÷2=?","5×?=35","24÷3=?","2×?=8","?×4=24","30÷5=?","3×?=30","?×2=18","28÷4=?","5×?=50","?×3=27","20÷2=?","4×?=28","?÷3=6","40÷?=5","?×4=36","14÷?=2","?÷5=9","32÷?=4","?÷2=10"]
-  }}
+  }},
+  /* Winter review: no new sheets over the break, so each round is a new 44-card test drawn from every 2's–6's card.
+     Built below from the other sets (see reviewBank / tableRound). */
+  review:{name:"Winter review · × and ÷ by 2–6",tab:"2–6 mix",source:"A new 44-card test every round, from all the 2's–6's sheets",
+    round:44,sample:"tables",sheets:{R:[]},deckNames:{R:"New test"}}
 };
+/* Review bank: every card from the 2's–6's sheets and the 2–5 mix, tagged with its table (2–6).
+   A card's table is the sheet it came from; for mix-only cards it is the shown factor (or the answer of a ÷?= card). */
+const REVIEW_FROM=["two","three","four","five","six"], REVIEW_MIX="mix2345";
+function tableOf(c){
+  const m=c.match(/^(\?|\d+)([×÷])(\?|\d+)=(\?|\d+)$/);if(!m)return null;const [,a,op,b,r]=m,n=x=>x==="?"?null:+x;
+  if(op==="×"){const t=[n(a),n(b)].find(x=>x!==null&&x>=2&&x<=6);return t??null}
+  return b==="?"?n(r):n(b);
+}
+let REVIEW_TABLE={};
+function reviewBank(){
+  const seen=new Map();
+  REVIEW_FROM.forEach((k,ix)=>{for(const c of Object.values(SETS[k].sheets).flat())if(!seen.has(c))seen.set(c,ix+2)});
+  for(const c of Object.values(SETS[REVIEW_MIX].sheets).flat())if(!seen.has(c)){const t=tableOf(c);if(t>=2&&t<=6)seen.set(c,t)}
+  REVIEW_TABLE=Object.fromEntries(seen);return [...seen.keys()];
+}
+SETS.review.sheets.R=reviewBank();
+/* One review test, shaped like his sprints: 22 "find the answer" cards, then 22 "missing number" cards.
+   Each half: 6 cards of 6's (newest table), 4 each of 2's, 3's, 4's, 5's. No card twice. */
+const REVIEW_MIXUP={6:6,2:4,3:4,4:4,5:4};
+function tableRound(){
+  const bank=SET().sheets.R,plain=c=>/=\?$/.test(c),half=[];
+  for(const isPlain of [true,false]){const out=[];
+    for(const [t,n] of Object.entries(REVIEW_MIXUP))out.push(...shuffle(bank.filter(c=>REVIEW_TABLE[c]==+t&&plain(c)===isPlain)).slice(0,n));
+    half.push(shuffle(out))}
+  return [...half[0],...half[1]];
+}
 const SPRINT_MS=120000;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -560,6 +590,7 @@ const PACE2=()=>SPRINT_MS/goalN(), PACE4=()=>2*SPRINT_MS/goalN();
 const deckName=k=>(SET().deckNames&&SET().deckNames[k])||(k==="mix"?"Mixed":k==="focus"?"Focus":"Sheet "+k);
 /* a generated round: 3 in 4 cards start from a two-digit number, no repeats */
 function sampleRound(){
+  if(SET().sample==="tables")return tableRound();
   const S=SET(),n=S.round,pool=S.sheets.R,big=shuffle(pool.filter(c=>/^\d\d/.test(c))),small=shuffle(pool.filter(c=>!/^\d\d/.test(c)));
   const nb=Math.min(big.length,Math.round(n*.75));return shuffle([...big.slice(0,nb),...small.slice(0,n-nb)]);
 }

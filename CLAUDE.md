@@ -34,6 +34,11 @@ The user sends photos/PDFs of Eureka Math² sprint sheets (usually Sheet B and S
   5's B/C practice sheets to the new table (same order and blank positions). Label them "Sheet B (est.)" etc. in
   `deckNames`, and swap in the real sheets when they arrive (progress is per card, so it carries over).
 
+- Winter review (`review`, tab "2–6 mix"): no fixed sheets. `round: 44, sample: "tables"` draws a new test each round from a
+  bank built at load from every card in the 2's–6's sets plus the 2–5 mix (`reviewBank`, 197 cards). `tableRound` = 22 result-blank
+  cards then 22 missing-number cards; per half 6 of the 6's and 4 each of 2's–5's (`REVIEW_MIXUP`). A new table added to
+  `REVIEW_FROM` joins the bank automatically; adjust `REVIEW_MIXUP` so each half still sums to 22.
+
 ## Rules
 - Never commit passwords or the family code. They live only in Supabase as bcrypt hashes.
 - The publishable key in `index.html` is meant to be public.
