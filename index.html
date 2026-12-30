@@ -146,6 +146,16 @@ h2,.sub,.num,.pill,.count{font-family:var(--display)}
 .item .e{font-size:1.2rem}
 .life{background:var(--paper);border:3px solid var(--line);box-shadow:inset 3px 3px 0 var(--hi),inset -3px -3px 0 rgba(0,0,0,.25);padding:8px 12px;font-weight:700;font-size:.92rem;color:var(--muted);font-variant-numeric:tabular-nums;line-height:1.5}
 .life b{color:var(--ink);font-weight:800}
+.ptime{display:flex;flex-direction:column;gap:10px;background:var(--paper);border:3px solid var(--line);padding:14px;margin-top:14px}
+.ptime .pt3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.ptime .pt3 b{display:block;font:800 1.5rem var(--body);color:var(--ink);font-variant-numeric:tabular-nums}
+.ptime .pt3 small{color:var(--muted);font-weight:700;font-size:.8rem}
+.tbars{display:flex;align-items:flex-end;gap:4px;height:90px;border-bottom:2px solid var(--line);padding-top:14px}
+.tbars .c{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;min-width:0;position:relative}
+.tbars .c i{display:block;width:100%;max-width:22px;background:var(--accent);min-height:0}
+.tbars .c.today i{background:var(--sun)}
+.tbars .c b{font:700 .68rem var(--body);color:var(--muted);line-height:1.3}
+.tbars-ax{display:flex;justify-content:space-between;font:700 .7rem var(--body);color:var(--muted)}
 .stats4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
 .stats4 div{background:var(--key);padding:10px 4px;border:3px solid var(--line);box-shadow:inset 3px 3px 0 var(--hi),inset -3px -3px 0 rgba(0,0,0,.25)}
 .stats4 b{display:block;font-family:var(--body);font-weight:800;font-size:1.35rem;line-height:1.1;font-variant-numeric:tabular-nums}
@@ -663,8 +673,8 @@ function showWord(){
 }
 function gradeWord(kind,given){
   if(locked)return;locked=true;
-  const card=deck[i],w=plainWord(card),ms=Date.now()-shownAt,ok=kind==="ok";
-  const r={eq:card,ok,ms:ok?ms:(kind==="help"?1:null),help:kind==="help",given};results.push(r);logAnswer(r);
+  const card=deck[i],w=plainWord(card),ms=Date.now()-shownAt,ok=kind==="ok",t=actTake();
+  const r={eq:card,ok,ms:ok?ms:(kind==="help"?1:null),help:kind==="help",given,t};results.push(r);logAnswer(r);
   /* a missed word comes back once later in the same round */
   if(!ok&&!requeued.has(card)&&deck.length-i>1){requeued.add(card);deck.splice(Math.min(deck.length,i+3),0,card)}
   if(mode==="self"){
@@ -854,8 +864,39 @@ const myRuns=(k=setKey)=>data.rounds.filter(r=>runSet(r)===k).sort((a,b)=>b.at.l
 let roundId=null;
 function logAnswer(r){
   if(!session)return;
-  const a={c:uid(),s:setKey,q:r.eq,ok:r.ok,ms:r.ok?r.ms:(r.help?1:null),at:new Date().toISOString(),d:deviceId,r:roundId};
+  const a={c:uid(),s:setKey,q:r.eq,ok:r.ok,ms:r.ok?r.ms:(r.help?1:null),t:r.t,at:new Date().toISOString(),d:deviceId,r:roundId};
   addAnswerLocal(a);outA.push(a);dataVer++;saveCache();renderLife();sync();
+}
+/* ---------- practice time ----------
+   Each card's time counts only while that card is on screen, the tab is visible and the window has focus,
+   and at most 20 s per card (longer means he stepped away). Reports, menus and the gaps between cards don't count.
+   Stored per answer as t (ms); answers saved before this feature have no t and are not counted. */
+const ACT_CAP=20000;
+let actAcc=0,actSince=null,winFocused=document.hasFocus();
+const actLive=()=>document.visibilityState==="visible"&&winFocused&&armed&&!ended&&!locked&&!$("play").hidden;
+function actPause(){if(actSince!==null){actAcc+=Date.now()-actSince;actSince=null}}
+function actResume(){if(actSince===null&&actLive())actSince=Date.now()}
+function actStart(){actAcc=0;actSince=null;actResume()}
+function actTake(){actPause();const t=Math.min(ACT_CAP,Math.round(actAcc));actAcc=0;return t}
+document.addEventListener("visibilitychange",()=>{document.visibilityState==="visible"?actResume():actPause()});
+window.addEventListener("blur",()=>{winFocused=false;actPause()});
+window.addEventListener("focus",()=>{winFocused=true;actResume()});
+["pointerdown","keydown"].forEach(ev=>document.addEventListener(ev,()=>{if(!winFocused){winFocused=true;actResume()}},true));
+function timeByDay(){const o={};for(const a of data.answers)if(typeof a.t==="number"){const k=dayKey(new Date(a.at));o[k]=(o[k]||0)+a.t}return o}
+const mins=ms=>{if(!ms)return "0 min";if(ms<60000)return `${Math.round(ms/1000)} s`;const m=Math.round(ms/60000);return m<60?`${m} min`:`${Math.floor(m/60)} h ${m%60} min`};
+function practiceTimeHTML(){
+  const T=timeByDay(),today=new Date(),days=[];
+  for(let d=13;d>=0;d--){const x=new Date(today);x.setDate(today.getDate()-d);const k=dayKey(x);days.push({k,ms:T[k]||0,x})}
+  const sum=a=>a.reduce((s,d)=>s+d.ms,0),wk=days.slice(-7),on=wk.filter(d=>d.ms>0).length;
+  const top=Math.max(5*60000,...days.map(d=>d.ms));
+  const wd=x=>"SMTWTFS"[x.getDay()];
+  return `<section class="ptime" aria-label="Practice time">
+    <div class="sec-h"><h2>Practice time</h2></div>
+    <div class="pt3"><div><b>${mins(days[13].ms)}</b><small>today</small></div><div><b>${mins(sum(wk))}</b><small>last 7 days</small></div><div><b>${on ? mins(sum(wk)/on) : "–"}</b><small>per practice day</small></div></div>
+    <div class="tbars">${days.map((d,ix)=>`<div class="c${ix===13?" today":""}" title="${esc(dayLabel(d.k))}: ${d.ms?mins(d.ms):"no practice"}">${d.ms>=30000?`<b>${Math.round(d.ms/60000)}</b>`:""}<i style="height:${d.ms?Math.max(3,d.ms/top*100):0}%"></i></div>`).join("")}</div>
+    <div class="tbars-ax">${days.map(d=>`<span>${wd(d.x)}</span>`).join("")}</div>
+    <p class="empty">Minutes per day, last 14 days, all exercises. Counts only time on a card with this tab open, up to 20 s per card.</p>
+  </section>`;
 }
 function makeRun(timedOut,partial){
   const ms=Math.min(Date.now()-t0,mode==="sprint"?SPRINT_MS:Infinity);
@@ -953,6 +994,7 @@ function setView(v){
   $("play").hidden=v!=="play";$("controls").hidden=v!=="play";
   $("done").hidden=v!=="done";$("report").hidden=v!=="report";
   $("reveal").hidden=v!=="play";$("toReport").hidden=v==="report"||v==="home";
+  if(v==="play")actResume();else actPause();
 }
 function buildTabs(){
   const dk=SET().round||isWords()?[...sheetKeys(),"focus"]:[...sheetKeys(),"mix","focus"];
@@ -1003,7 +1045,7 @@ function show(){
   $("card").className="card";$("msg").textContent="";$("eq").className="eq";
   $("num").textContent=`${isWords()?"Word":"Card"} ${i+1} of ${deck.length}`;
   $("prog").style.width=(i/deck.length*100)+"%";
-  shownAt=Date.now();
+  shownAt=Date.now();actStart();
   if(isWords())return showWord();
   $("go").textContent="Check";render();
 }
@@ -1023,8 +1065,8 @@ function press(k){
   render();
 }
 function grade(given){
-  const ans=solve(deck[i]),ms=Date.now()-shownAt,ok=given===ans;locked=true;
-  results.push({eq:deck[i],ok,ms,given});logAnswer(results[results.length-1]);
+  const ans=solve(deck[i]),ms=Date.now()-shownAt,ok=given===ans,t=actTake();locked=true;
+  results.push({eq:deck[i],ok,ms,given,t});logAnswer(results[results.length-1]);
   $("go").textContent="Next";
   if(ok){$("card").className="card good";$("msg").textContent=ms<=PACE2()?"Correct! +1 XP":`Correct · ${secs(ms)}`;adv=setTimeout(next,350)}
   else{$("card").className="card bad";$("msg").textContent=given===null?`Answer: ${ans}`:`You wrote ${given} · answer is ${ans}`;render(ans);
@@ -1290,7 +1332,7 @@ function showHome(){
       <span class="big">${esc(S.tab)}</span><span class="nm">${esc(S.name)}</span>
       <span class="st">${!loaded?"Loading…":!session?"Log in to see progress":t.n?`${t.n} done · ${pct(t.ok,t.n)} right<br>avg ${t.avg?secs(t.avg):"–"} · today ${t.today.n}`:"Not started yet"}</span>
     </button>`}).join("")}</div>
-  <p class="empty">Each one keeps its own progress, reports and weak spots.</p>`;
+  <p class="empty">Each one keeps its own progress, reports and weak spots.</p>${loaded?practiceTimeHTML():""}`;
   setView("home");
 }
 $("home").addEventListener("click",e=>{const b=e.target.closest("[data-set]");if(b&&canUse(b.dataset.set))pickSet(b.dataset.set)});

@@ -39,6 +39,10 @@ The user sends photos/PDFs of Eureka Math² sprint sheets (usually Sheet B and S
   cards then 22 missing-number cards; per half 6 of the 6's and 4 each of 2's–5's (`REVIEW_MIXUP`). A new table added to
   `REVIEW_FROM` joins the bank automatically; adjust `REVIEW_MIXUP` so each half still sums to 22.
 
+- Practice time (home screen panel, per profile, all exercises): each answer carries `t` = ms the card was on screen while
+  the tab was visible and the window focused, capped at 20 000 (`actStart/actTake`, `ACT_CAP`). Gaps between cards, reports
+  and menus don't count. Stored as `answers.active_ms` (needs supabase-active-time.sql); answers without `t` aren't counted.
+
 ## Rules
 - Never commit passwords or the family code. They live only in Supabase as bcrypt hashes.
 - The publishable key in `index.html` is meant to be public.
